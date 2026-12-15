@@ -1,0 +1,216 @@
+# Moodle — Containerização com Docker
+
+Projeto acadêmico desenvolvido para a disciplina de Containerização de Aplicações. O objetivo é preparar e executar o Moodle utilizando uma imagem Docker própria, evitando a necessidade de instalar manualmente suas dependências no computador hospedeiro.
+
+## 1. Sobre a aplicação
+
+O [Moodle](https://github.com/moodle/moodle) é uma plataforma de código aberto utilizada para gerenciamento de cursos, atividades, avaliações e ambientes virtuais de aprendizagem.
+
+**Versão utilizada:** Moodle 5.3.2+  
+**Branch:** `MOODLE_503_STABLE`
+
+**Tecnologias utilizadas:**
+- PHP 8.3
+- Apache
+- MariaDB 11.4
+- Docker
+- Docker Compose
+
+## 2. Repositório e imagem Docker
+
+O projeto possui uma imagem Docker própria, construída a partir do código-fonte original do Moodle e do Dockerfile desenvolvido para este trabalho.
+
+**Docker Hub:** [https://hub.docker.com/r/epaminondas0102/moodle-local](https://hub.docker.com/r/epaminondas0102/moodle-local)
+
+**Imagem publicada:** `epaminondas0102/moodle-local:1.0`
+
+Para baixar a imagem diretamente do Docker Hub:
+
+```bash
+docker pull epaminondas0102/moodle-local:1.0
+```
+
+## 3. Estrutura do projeto
+
+Os principais arquivos adicionados para a containerização são:
+
+```text
+moodle/
+├── Dockerfile
+├── compose.yaml
+├── .dockerignore
+├── .gitignore
+├── .env.example
+│
+├── docker/
+│   ├── apache-moodle.conf
+│   ├── entrypoint.sh
+│   └── php.ini
+│
+├── public/
+├── admin/
+├── lib/
+├── course/
+└── ... demais arquivos do Moodle
+```
+
+As demais pastas correspondem ao código-fonte original do Moodle.
+
+## 4. Arquitetura da containerização
+
+A aplicação utiliza dois containers:
+
+**Web:** baseado na imagem `php:8.3-apache`. Contém o código-fonte do Moodle, PHP, extensões necessárias e Apache.
+
+**Banco de dados:** utiliza a imagem `mariadb:11.4`, responsável pelo armazenamento das informações da plataforma.
+
+Os serviços se comunicam pela rede interna criada automaticamente pelo Docker Compose.
+
+Também são utilizados volumes para preservar os dados do banco de dados e os arquivos enviados ao Moodle.
+
+| Volume | Finalidade |
+|---|---|
+| `dbdata` | Persistência do banco MariaDB |
+| `moodledata` | Armazenamento dos arquivos da aplicação |
+
+## 5. Requisitos
+
+Para executar o projeto, é necessário possuir:
+
+- Docker instalado e em funcionamento.
+- Docker Compose disponível.
+- Git, caso o projeto seja obtido pelo repositório.
+
+Não é necessário instalar PHP, Apache ou MariaDB diretamente no computador hospedeiro.
+
+## 6. Configuração inicial
+
+Na raiz do projeto, crie o arquivo `.env` utilizando `.env.example` como modelo:
+
+```bash
+cp .env.example .env
+```
+
+Edite o arquivo `.env` e defina uma senha para o banco de dados na variável `DB_PASSWORD`.
+
+**Importante:** o arquivo `.env` contém informações privadas e não deve ser enviado ao Git. Utilize senhas próprias no ambiente de execução.
+
+## 7. Construção e execução pelo Dockerfile
+
+Na raiz do projeto, execute:
+
+```bash
+docker compose up -d --build
+```
+
+Esse comando constrói a imagem própria do Moodle utilizando o Dockerfile e inicia os serviços definidos no `compose.yaml`.
+
+Para verificar o estado dos containers:
+
+```bash
+docker compose ps
+```
+
+Para visualizar os logs:
+
+```bash
+docker compose logs -f
+```
+
+Após a inicialização, acesse:
+
+[http://localhost:8080](http://localhost:8080)
+
+Na primeira execução, será necessário concluir o instalador do Moodle pelo navegador, incluindo a criação da conta administrativa e as configurações iniciais do site.
+
+## 8. Execução utilizando a imagem publicada no Docker Hub
+
+Também é possível utilizar a imagem já construída e publicada, sem precisar reconstruir a imagem localmente.
+
+Primeiro, baixe a imagem:
+
+```bash
+docker pull epaminondas0102/moodle-local:1.0
+```
+
+Para utilizar essa imagem com o Docker Compose, altere a configuração do serviço `web` no `compose.yaml`: substitua a referência `moodle-local:1.0` pela imagem `epaminondas0102/moodle-local:1.0` e remova a instrução `build: .`.
+
+Em seguida, configure o arquivo `.env` e execute:
+
+```bash
+docker compose up -d
+```
+
+O banco MariaDB continuará sendo iniciado pelo Compose, enquanto o serviço web utilizará a imagem disponibilizada no Docker Hub.
+
+## 9. Comandos úteis
+
+Verificar os containers:
+
+```bash
+docker compose ps
+```
+
+Visualizar os logs do Moodle:
+
+```bash
+docker compose logs web
+```
+
+Visualizar os logs do banco:
+
+```bash
+docker compose logs db
+```
+
+Reiniciar os serviços:
+
+```bash
+docker compose restart
+```
+
+Parar os serviços sem remover os volumes:
+
+```bash
+docker compose down
+```
+
+**Atenção:** não utilize `docker compose down -v` caso queira preservar o banco de dados e os arquivos armazenados nos volumes.
+
+## 10. Construção manual e exportação da imagem
+
+Também é possível construir somente a imagem do Moodle:
+
+```bash
+docker build -t moodle-local:1.0 .
+```
+
+Para exportar a imagem:
+
+```bash
+docker save -o moodle-local-1.0.tar moodle-local:1.0
+```
+
+Em outro ambiente, a imagem pode ser carregada com:
+
+```bash
+docker load -i moodle-local-1.0.tar
+```
+
+A exportação da imagem não inclui os dados armazenados nos volumes do banco de dados e do Moodle. Para reproduzir o ambiente completo, também é necessário disponibilizar o `compose.yaml` e configurar as variáveis de ambiente.
+
+## 11. Configurações adicionais
+
+O projeto utiliza arquivos próprios para preparar o ambiente:
+
+- `docker/apache-moodle.conf`: configura o Apache e o diretório público do Moodle.
+- `docker/entrypoint.sh`: prepara o diretório de dados e gera automaticamente o `config.php` quando necessário.
+- `docker/php.ini`: define configurações necessárias ao funcionamento do Moodle.
+
+O arquivo `.dockerignore` evita que arquivos locais e informações privadas sejam incluídos no contexto de construção da imagem.
+
+## 12. Autor
+
+**Pedro Lucas Sombra Moura**
+
+Projeto acadêmico — Dezembro de 2026.
